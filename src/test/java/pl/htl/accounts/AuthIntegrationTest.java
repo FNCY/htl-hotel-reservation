@@ -14,7 +14,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import pl.htl.support.IntegrationTest;
 
 /**
- * US01, US02, US04 oraz TC-01, TC-02, TC-03, TC-10.
+ * US01, US02, US04 oraz TC-01, TC-02, TC-03 i izolacja ról (HTTP 403).
  */
 class AuthIntegrationTest extends IntegrationTest {
 
@@ -75,7 +75,7 @@ class AuthIntegrationTest extends IntegrationTest {
     }
 
     @Test
-    void tc10RolesAreIsolated() throws Exception {
+    void rolesAreIsolatedWith403() throws Exception {
         String client = registerClient(EMAIL);
         String receptionist = receptionistToken("anna.nowak@htl.example");
 

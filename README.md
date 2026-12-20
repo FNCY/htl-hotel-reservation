@@ -128,7 +128,7 @@ Mapowanie na plan testów:
 
 | Przypadek | Test |
 | --- | --- |
-| TC-01, TC-02, TC-03, TC-10 (izolacja ról) | `AuthIntegrationTest`, `ParallelLoginIntegrationTest` |
+| TC-01, TC-02, TC-03, izolacja ról (HTTP 403) | `AuthIntegrationTest`, `ParallelLoginIntegrationTest` |
 | TC-04, TC-05, TC-06, TC-08 | `ReservationIntegrationTest` |
 | TC-07 | `ReceptionIntegrationTest` |
 | TC-09 | `CancellationPolicyTest` |
