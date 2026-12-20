@@ -84,7 +84,7 @@ public class AuthService {
     @Transactional(noRollbackFor = DomainException.class)
     public LoginResponse login(LoginRequest request) {
         Instant now = clock.instant();
-        Optional<UserAccount> found = users.findByEmail(normalize(request.email()));
+        Optional<UserAccount> found = users.findByEmailForUpdate(normalize(request.email()));
         String hash = found.map(UserAccount::getPasswordHash).orElse(dummyHash);
         boolean matches = encoder.matches(request.password(), hash);
         UserAccount account = found.filter(UserAccount::isActive)
@@ -98,7 +98,8 @@ public class AuthService {
             throw DomainException.unauthorized(INVALID_CREDENTIALS);
         }
         account.registerSuccessfulLogin();
-        return new LoginResponse(jwt.issue(account), account.getRole(), security.jwtValidityMinutes() * 60L);
+        long validity = Duration.ofMinutes(security.jwtValidityMinutes()).toSeconds();
+        return new LoginResponse(jwt.issue(account), account.getRole(), validity);
     }
 
     static String normalize(String email) {

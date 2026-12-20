@@ -3,6 +3,7 @@ package pl.htl.common;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -30,6 +31,20 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiError> handleDomain(DomainException ex) {
         ApiError body = new ApiError(ex.getStatus().value(), ex.getMessage(), List.of());
         return ResponseEntity.status(ex.getStatus()).body(body);
+    }
+
+    /**
+     * Naruszenie ograniczenia bazy, np. dwa równoległe zapisy tego samego numeru pokoju.
+     * Zwraca 409 zamiast 500 i nie ujawnia treści błędu bazy.
+     *
+     * @param ex wyjątek
+     * @return odpowiedź 409
+     */
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ApiError> handleConstraint(DataIntegrityViolationException ex) {
+        LOG.warn("Naruszenie ograniczenia bazy danych");
+        ApiError body = new ApiError(HttpStatus.CONFLICT.value(), "Dane kolidują z istniejącym rekordem", List.of());
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(body);
     }
 
     /**
