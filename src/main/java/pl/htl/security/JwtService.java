@@ -6,6 +6,7 @@ import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
 import java.util.Optional;
@@ -19,7 +20,7 @@ import pl.htl.common.HtlProperties;
  * Wydawanie i weryfikacja tokenów JWT (US02: ważność 60 minut).
  */
 @Service
-public class JwtService {
+public final class JwtService {
 
     static final int MIN_SECRET_LENGTH = 32;
     private static final String ROLE_CLAIM = "role";
@@ -27,7 +28,7 @@ public class JwtService {
 
     private final SecretKey key;
     private final Clock clock;
-    private final int validityMinutes;
+    private final Duration validity;
 
     /**
      * Tworzy serwis. Klucz pochodzi wyłącznie ze zmiennej JWT_SECRET.
@@ -42,7 +43,7 @@ public class JwtService {
         }
         this.key = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
         this.clock = clock;
-        this.validityMinutes = properties.security().jwtValidityMinutes();
+        this.validity = Duration.ofMinutes(properties.security().jwtValidityMinutes());
     }
 
     /**
@@ -58,7 +59,7 @@ public class JwtService {
                 .claim(ROLE_CLAIM, account.getRole().name())
                 .claim(VERSION_CLAIM, account.getTokenVersion())
                 .issuedAt(Date.from(now))
-                .expiration(Date.from(now.plusSeconds(validityMinutes * 60L)))
+                .expiration(Date.from(now.plus(validity)))
                 .signWith(key)
                 .compact();
     }
