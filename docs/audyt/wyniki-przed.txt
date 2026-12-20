@@ -1,0 +1,23 @@
+Audyt HTL, etap: przed, 21.12.2026
+
+Checkstyle: 4 naruszeń
+  pl/htl/HtlApplication.java:11 HideUtilityClassConstructorCheck Utility classes should not have a public or default constructor.
+  pl/htl/reservations/ReservationService.java:45 ParameterNumberCheck More than 7 parameters (found 8).
+  pl/htl/accounts/AuthService.java:101 MagicNumberCheck '60L' is a magic number.
+  pl/htl/security/JwtService.java:61 MagicNumberCheck '60L' is a magic number.
+
+SpotBugs (effort Max, próg Medium): 11 zgłoszeń
+  EI_EXPOSE_REP [MALICIOUS_CODE] pl.htl.common.ApiError.fields linia 12
+  EI_EXPOSE_REP2 [MALICIOUS_CODE] pl.htl.common.ApiError.<init> linia 12
+  EI_EXPOSE_REP [MALICIOUS_CODE] pl.htl.offer.RoomDtos$RoomCard.amenities linia 90
+  EI_EXPOSE_REP [MALICIOUS_CODE] pl.htl.offer.RoomDtos$RoomCard.photoUrls linia 90
+  EI_EXPOSE_REP2 [MALICIOUS_CODE] pl.htl.offer.RoomDtos$RoomCard.<init> linia 90
+  EI_EXPOSE_REP2 [MALICIOUS_CODE] pl.htl.offer.RoomDtos$RoomCard.<init> linia 90
+  EI_EXPOSE_REP [MALICIOUS_CODE] pl.htl.offer.RoomDtos$RoomRequest.amenities linia 33
+  EI_EXPOSE_REP [MALICIOUS_CODE] pl.htl.offer.RoomDtos$RoomRequest.photoUrls linia 33
+  EI_EXPOSE_REP2 [MALICIOUS_CODE] pl.htl.offer.RoomDtos$RoomRequest.<init> linia 33
+  EI_EXPOSE_REP2 [MALICIOUS_CODE] pl.htl.offer.RoomDtos$RoomRequest.<init> linia 33
+  CT_CONSTRUCTOR_THROW [BAD_PRACTICE] pl.htl.security.JwtService.<init> linia 41
+
+JaCoCo, cały kod: linie 608/641 (94.9%), gałęzie 110/142 (77.5%)
+Szczegóły per klasa: jacoco-przed.csv
