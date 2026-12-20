@@ -51,7 +51,7 @@ public class RoomService {
         }
         Room room = new Room(request.number(), request.category(), request.maxGuests(), request.pricePerNight());
         room.updateOffer(request.category(), request.maxGuests(), request.pricePerNight(), request.areaM2(),
-                request.amenitiesOrEmpty(), request.photosOrEmpty());
+                request.amenities(), request.photoUrls());
         return rooms.save(room);
     }
 
@@ -69,7 +69,7 @@ public class RoomService {
             throw DomainException.badRequest("Numeru pokoju nie można zmienić");
         }
         room.updateOffer(request.category(), request.maxGuests(), request.pricePerNight(), request.areaM2(),
-                request.amenitiesOrEmpty(), request.photosOrEmpty());
+                request.amenities(), request.photoUrls());
         return room;
     }
 

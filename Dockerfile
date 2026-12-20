@@ -14,6 +14,4 @@ WORKDIR /app
 COPY --from=build /app/target/htl-hotel-reservation-*.jar app.jar
 USER htl
 EXPOSE 8080
-HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
-  CMD wget -qO- http://localhost:8080/actuator/health/readiness || exit 1
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]

@@ -2,14 +2,14 @@
 
 Aplikacja webowa do rezerwacji pokoi hotelowych online i cyfrowej obsługi recepcji. Wersja MVP (v1.0.0) obejmuje historyjki US01–US12 z projektu HTL w Jira.
 
-Stan repozytorium (20.12.2026): dokumentacja techniczna projektu. Kod aplikacji trafi tu zgodnie z przepływem opisanym w sekcji 7; polecenia z sekcji 5 i 6 dotyczą docelowej struktury projektu.
+Stan repozytorium (21.12.2026): backend REST API z testami, potok CI i audyt jakości ([`docs/AUDYT.md`](docs/AUDYT.md)). Frontend (SPA) nie jest częścią tego repozytorium. Zadania wdrożenia na serwery QA i PROD są przygotowane w potoku i wyłączone do czasu konfiguracji serwerów (HTL-42).
 
 ## 1. Przeznaczenie
 
 | Rola | Co robi w systemie |
 | --- | --- |
 | Klient | Wyszukuje wolne pokoje, zakłada konto, rezerwuje pokój, anuluje rezerwację do 48 h przed zameldowaniem |
-| Recepcjonista | Melduje i wymeldowuje gości, przyjmuje płatność na miejscu, zmienia statusy pokoi i rezerwacje |
+| Recepcjonista | Melduje i wymeldowuje gości, przyjmuje płatność na miejscu, zmienia stany pokoi i rezerwacje |
 | Administrator | Zarządza pokojami, cenami bazowymi i kontami personelu |
 
 Poza zakresem MVP: płatności online, raporty obłożenia, powiadomienia SMS, aplikacje mobilne.
@@ -18,33 +18,39 @@ Poza zakresem MVP: płatności online, raporty obłożenia, powiadomienia SMS, a
 
 ```
 Przeglądarka → SPA → Nginx (HTTPS, TLS 1.3) → API Spring Boot → PostgreSQL 16
+                                                   └→ SMTP (MailHog na DEV)
 ```
 
-Backend dzieli się na 4 konteksty (pakiety):
+Backend dzieli się na pakiety według kontekstów:
 
 | Pakiet | Kontekst | Główne klasy |
 | --- | --- | --- |
-| `pl.htl.accounts` | Konta i role | `UserAccount`, `AuthController`, `AuthService`, `Argon2PasswordService`, `PasswordPolicy` |
-| `pl.htl.offer` | Oferta pokoi | `Room`, `Money`, `RoomController`, `AvailabilityService` |
-| `pl.htl.reservations` | Rezerwacje | `Reservation`, `DateRange`, `ReservationService`, `NotificationService` |
-| `pl.htl.stay` | Pobyt i recepcja | `Stay`, `ReceptionController`, `CheckInService` |
+| `pl.htl.accounts` | Konta i role (US01, US02, US04) | `UserAccount`, `PasswordPolicy`, `AuthService`, `StaffService`, `AdminBootstrap` |
+| `pl.htl.security` | Uwierzytelnianie | `JwtService`, `JwtAuthenticationFilter`, `SecurityConfig` |
+| `pl.htl.offer` | Oferta pokoi (US03, US05, US06) | `Room`, `RoomService`, `RoomRepository`, `RoomController` |
+| `pl.htl.reservations` | Rezerwacje (US07, US11) | `Reservation`, `DateRange`, `CancellationPolicy`, `ReservationService` |
+| `pl.htl.reception` | Recepcja (US09, US10, US12) | `ReceptionService`, `ReceptionController` |
+| `pl.htl.notifications` | Powiadomienia e-mail (US08) | `MailQueue`, `ReservationMailListener` |
+| `pl.htl.common` | Wspólne | `GlobalExceptionHandler`, `DomainException`, `HtlProperties`, `ClockConfig` |
 
-Wspólne elementy: `GlobalExceptionHandler` (mapowanie wyjątków domenowych na kody HTTP 400, 401, 403, 409), konfiguracja Spring Security (JWT, role KLIENT, RECEPCJONISTA, ADMINISTRATOR).
+Reguły spójności:
 
-Reguła spójności: dwa aktywne okresy `DateRange` tego samego pokoju nie mogą się nakładać. Zapis rezerwacji wykonuje się w transakcji z blokadą `SELECT ... FOR UPDATE`.
+- Dwie aktywne rezerwacje tego samego pokoju nie mogą mieć wspólnej nocy. Zapis rezerwacji blokuje wiersz pokoju (`SELECT ... FOR UPDATE`), więc równoległe żądania wykonują się kolejno, a drugie dostaje 409.
+- Logowanie blokuje wiersz konta, więc równoległe błędne próby nie omijają limitu 5 prób.
+- Wiadomość e-mail powstaje po zatwierdzeniu transakcji. Wycofana rezerwacja nie wysyła wiadomości.
 
 ## 3. Technologie
 
 | Obszar | Narzędzie |
 | --- | --- |
-| Język, framework | Java 21, Spring Boot 3, Spring Security, Spring Data JPA |
+| Język, framework | Java 21, Spring Boot 3.5, Spring Security, Spring Data JPA |
 | Baza danych | PostgreSQL 16, migracje Flyway w `src/main/resources/db/migration` |
 | Bezpieczeństwo | Argon2id (hasła), JWT ważny 60 min, blokada konta po 5 błędnych logowaniach na 15 min |
-| Testy | JUnit 5, Mockito, Spring Boot Test, Selenium WebDriver 4, JMeter |
-| Jakość | Checkstyle, SpotBugs, JaCoCo, OWASP Dependency-Check, Dependabot |
-| Uruchomienie | Docker, Docker Compose, Nginx |
+| Testy | JUnit 5, Mockito, Spring Boot Test, MockMvc, H2 w trybie PostgreSQL |
+| Jakość | Checkstyle, SpotBugs, JaCoCo, Dependabot |
+| Uruchomienie | Docker, Docker Compose |
 | CI/CD | GitHub Actions (`.github/workflows/ci-cd.yml`) |
-| Monitoring | Spring Boot Actuator, Micrometer, Prometheus, Grafana, Alertmanager, Loki |
+| Monitoring | Spring Boot Actuator i Micrometer (`/actuator/health`, `/actuator/prometheus`); na PROD planowane Prometheus, Grafana i Uptime Kuma (HTL-43) |
 | Poczta na DEV i QA | MailHog |
 
 ## 4. Wymagania środowiskowe
@@ -61,19 +67,30 @@ Zmienne środowiskowe (nigdy w kodzie ani w repozytorium):
 | `DB_URL` | Adres bazy, np. `jdbc:postgresql://localhost:5432/htl` |
 | `DB_USER` | Użytkownik bazy |
 | `DB_PASSWORD` | Hasło bazy |
-| `JWT_SECRET` | Klucz podpisu tokenów JWT, co najmniej 32 znaki |
+| `JWT_SECRET` | Klucz podpisu tokenów JWT, co najmniej 32 znaki; bez niego aplikacja nie startuje |
 | `SMTP_HOST`, `SMTP_PORT` | Serwer poczty; na DEV `localhost` i `1025` (MailHog) |
 | `APP_TIMEZONE` | Strefa czasowa reguł biznesowych, `Europe/Warsaw` |
+| `HTL_ADMIN_EMAIL`, `HTL_ADMIN_PASSWORD` | Pierwsze konto administratora, tworzone tylko gdy w bazie nie ma administratora |
 
 Wzór znajduje się w pliku `.env.example`. Plik `.env` jest w `.gitignore`.
 
 ## 5. Instalacja i uruchomienie
 
+Pełny stos w kontenerach (API, PostgreSQL, MailHog):
+
 ```bash
 git clone https://github.com/FNCY/htl-hotel-reservation.git
 cd htl-hotel-reservation
 cp .env.example .env          # uzupełnij wartości
+docker compose up --build
+```
+
+Uruchomienie API z IDE lub Mavena, z bazą i pocztą w kontenerach:
+
+```bash
 docker compose up -d db mailhog
+export $(grep -v '^#' .env | xargs)
+export DB_URL=jdbc:postgresql://localhost:5432/htl SMTP_HOST=localhost
 mvn spring-boot:run
 ```
 
@@ -84,46 +101,60 @@ Po starcie:
 - Stan aplikacji: `http://localhost:8080/actuator/health`
 - Skrzynka MailHog: `http://localhost:8025`
 
-Pełny stos w kontenerach (API, baza, MailHog, frontend):
+Główne endpointy:
 
-```bash
-docker compose up -d
-```
+| Metoda i ścieżka | Rola | Historyjka |
+| --- | --- | --- |
+| `POST /api/auth/register`, `POST /api/auth/login` | publiczne | US01, US02 |
+| `GET /api/rooms?checkIn&checkOut&guests`, `GET /api/rooms/{id}` | publiczne | US05, US06 |
+| `POST /api/reservations`, `GET /api/reservations`, `POST /api/reservations/{id}/cancel` | KLIENT | US07, US11 |
+| `POST /api/reception/reservations/{id}/check-in`, `.../check-out` | RECEPCJONISTA | US09 |
+| `PUT /api/reception/rooms/{id}/state` | RECEPCJONISTA | US10 |
+| `PUT /api/reception/reservations/{id}`, `GET .../history` | RECEPCJONISTA | US12 |
+| `POST/PUT/DELETE /api/admin/rooms`, `POST /api/admin/staff` | ADMINISTRATOR | US03, US04 |
 
 ## 6. Testy
 
 ```bash
-mvn test                      # testy jednostkowe
-mvn verify                    # jednostkowe, integracyjne, JaCoCo, Checkstyle, SpotBugs
-mvn verify -Pe2e -Dbase.url=https://qa.htl.example   # Selenium na wskazanym środowisku
+mvn test                      # testy jednostkowe i integracyjne
+mvn verify                    # testy, próg JaCoCo, Checkstyle, SpotBugs
 ```
 
-Raport pokrycia: `target/site/jacoco/index.html`. Próg: 80% logiki biznesowej; niższe pokrycie przerywa build.
+Raport pokrycia: `target/site/jacoco/index.html`. Próg: 80% linii klas logiki; niższe pokrycie przerywa build.
 
-Testy integracyjne uruchamiają PostgreSQL 16 w kontenerze. Testy reguł czasowych (np. próg 48 h przy anulowaniu) używają `java.time.Clock` ustawionego w teście, więc wynik nie zależy od strefy czasowej maszyny.
+Testy integracyjne uruchamiają pełny kontekst Spring z migracjami Flyway na bazie H2 w trybie zgodności z PostgreSQL. Reguły czasowe (próg 48 h, blokada konta, ważność tokenu) używają zegara `java.time.Clock` ustawianego w teście, więc wynik nie zależy od strefy czasowej maszyny.
+
+Mapowanie na plan testów:
+
+| Przypadek | Test |
+| --- | --- |
+| TC-01, TC-02, TC-03, TC-10 (izolacja ról) | `AuthIntegrationTest`, `ParallelLoginIntegrationTest` |
+| TC-04, TC-05, TC-06, TC-08 | `ReservationIntegrationTest` |
+| TC-07 | `ReceptionIntegrationTest` |
+| TC-09 | `CancellationPolicyTest` |
+
+Testy wydajności NF02 (JMeter) i testy E2E (Selenium) wymagają środowiska QA i nie są częścią tego repozytorium.
 
 ## 7. Proces CI/CD
 
-| Etap | Co robi | Zatrzymuje potok, gdy |
+| Zadanie potoku | Co robi | Zatrzymuje potok, gdy |
 | --- | --- | --- |
-| Build | `mvn -B package` na Java 21 | Błąd kompilacji |
-| Testy | JUnit 5, Spring Boot Test, JaCoCo | Test nieudany, pokrycie poniżej 80% |
-| Bramka jakości | Checkstyle, SpotBugs, OWASP Dependency-Check | Naruszenie standardu, błąd wysokiej wagi, podatność CVSS 7 lub wyżej |
-| Code review | Ochrona gałęzi: 1 zatwierdzenie | Brak zatwierdzenia |
-| Artefakt | Obraz Docker `htl-api:X.Y.Z` | Błąd budowy obrazu |
-| DEV | Automatycznie po merge do `develop` | Nieudany test dymny |
-| QA | Automatycznie po tagu `release-X.Y.Z`, testy Selenium | Nieudany test Selenium |
-| PROD | Tag `vX.Y.Z` i ręczne zatwierdzenie | Brak zgody PO |
+| `build-test-quality` | `mvn -B verify` na Java 21: kompilacja, testy, JaCoCo, Checkstyle, SpotBugs; raporty jako artefakt | Błąd kompilacji, nieudany test, pokrycie poniżej 80%, naruszenie Checkstyle, zgłoszenie SpotBugs |
+| `docker-image` | Budowa obrazu `htl-api` z `Dockerfile` | Błąd budowy obrazu |
+| `deploy-qa` | Wdrożenie po zmianie na `develop` | Wyłączone do czasu konfiguracji serwera QA |
+| `deploy-prod` | Wdrożenie po zmianie na `main`, środowisko `production` z zatwierdzeniem PO | Wyłączone do czasu konfiguracji serwera PROD |
 
-Joby wdrożeniowe mają `needs: build-test-quality`: bez zielonych testów i bramki jakości wdrożenie nie startuje.
+Zadania wdrożeniowe mają `needs: docker-image`, a ono `needs: build-test-quality`: bez zielonych testów i bramki jakości wdrożenie nie startuje. Wdrożenia włącza zmienna repozytorium `DEPLOY_ENABLED=true` po dodaniu sekretów środowisk `qa` i `production`.
 
-Model gałęzi: `main` (PROD), `develop` (integracja, DEV), `feature/HTL-XX-opis`, `release/X.Y.Z` (QA), `hotfix/HTL-XX`. Gałęzie `main` i `develop` przyjmują zmiany tylko przez Pull Request.
+Model gałęzi: `main` (PROD), `develop` (integracja), `feature/HTL-XX-opis`, `fix/...`, `hotfix/HTL-XX`. Gałęzie `main` i `develop` przyjmują zmiany przez Pull Request z review drugiej osoby.
+
+Dependabot co tydzień sprawdza zależności Maven i akcje GitHub.
 
 ## 8. Standardy jakości
 
-- Commit w formacie Conventional Commits z kluczem Jira: `feat(HTL-27): dodaj rejestracje uzytkownika`.
+- Commit w formacie Conventional Commits z kluczem Jira: `feat(HTL-27): rejestracja klienta`.
 - Pull Request zawiera link do zgłoszenia w Jira, opis zakresu i wynik testów; scalenie po review drugiej osoby.
-- Checkstyle bez naruszeń, złożoność cyklomatyczna metody do 10, metoda do 25 linii.
+- Checkstyle bez naruszeń, złożoność cyklomatyczna metody do 10, metoda do 25 linii, do 7 parametrów.
 - Pokrycie logiki biznesowej co najmniej 80%.
 - Brak haseł, kluczy i danych osobowych w kodzie i logach.
 - Kwoty jako `BigDecimal`, daty i godziny ze strefą `Europe/Warsaw`.
@@ -131,9 +162,13 @@ Model gałęzi: `main` (PROD), `develop` (integracja, DEV), `feature/HTL-XX-opis
 
 ## 9. Znane ograniczenia
 
+- Kolejka e-mail działa w pamięci: restart aplikacji gubi wiadomości czekające na ponowienie (backlog: tabela outbox).
+- Testy integracyjne działają na H2, nie na PostgreSQL 16 (backlog: Testcontainers).
 - Brak płatności online, raportów i powiadomień SMS (poza MVP, historyjki US13–US15).
 - Brak pola uwag specjalnych dla recepcji (US16, następna wersja).
 - Pierwsze wydanie v1.0.0 nie ma wcześniejszej wersji do rollbacku; plan awaryjny to odtworzenie bazy z kopii i obsługa telefoniczna.
+
+Pełna lista ryzyk z audytu: [`docs/AUDYT.md`](docs/AUDYT.md).
 
 ## 10. Zespół
 
@@ -143,3 +178,5 @@ Model gałęzi: `main` (PROD), `develop` (integracja, DEV), `feature/HTL-XX-opis
 | Patryk Stańczuk | Scrum Master, analiza, frontend, testy |
 
 Zadania i harmonogram: Jira, projekt HTL (stanczuq.atlassian.net).
+
+Kod backendu powstał przy wsparciu asystenta AI (Claude); commity z jego udziałem mają stopkę `Co-authored-by`.

@@ -41,21 +41,11 @@ public final class RoomDtos {
             List<@NotBlank String> photoUrls) {
 
         /**
-         * Udogodnienia albo pusta lista.
-         *
-         * @return udogodnienia
+         * Zastępuje brakujące listy pustymi i kopiuje je, aby rekord był niezmienny.
          */
-        public List<String> amenitiesOrEmpty() {
-            return amenities == null ? List.of() : amenities;
-        }
-
-        /**
-         * Adresy zdjęć albo pusta lista.
-         *
-         * @return adresy zdjęć
-         */
-        public List<String> photosOrEmpty() {
-            return photoUrls == null ? List.of() : photoUrls;
+        public RoomRequest {
+            amenities = amenities == null ? List.of() : List.copyOf(amenities);
+            photoUrls = photoUrls == null ? List.of() : List.copyOf(photoUrls);
         }
     }
 
@@ -90,6 +80,14 @@ public final class RoomDtos {
     public record RoomCard(Long id, String number, RoomCategory category, int maxGuests, Integer areaM2,
             List<String> amenities, List<String> photoUrls, BigDecimal pricePerNight, Long nights,
             BigDecimal totalPrice) {
+
+        /**
+         * Kopiuje listy, aby rekord był niezmienny.
+         */
+        public RoomCard {
+            amenities = List.copyOf(amenities);
+            photoUrls = List.copyOf(photoUrls);
+        }
     }
 
     /**
