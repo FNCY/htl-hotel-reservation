@@ -1,0 +1,70 @@
+name: CI/CD
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+permissions:
+  contents: read
+
+jobs:
+  build-test-quality:
+    name: Build, testy i jakość
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      # Kompilacja, testy jednostkowe i integracyjne, JaCoCo (próg 80% linii logiki),
+      # Checkstyle i SpotBugs. Każde naruszenie zatrzymuje potok.
+      - name: Maven verify
+        run: mvn -B verify
+
+      - name: Raporty testów i pokrycia
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: raporty
+          path: |
+            target/surefire-reports/
+            target/site/jacoco/
+            target/checkstyle-result.xml
+            target/spotbugsXml.xml
+          retention-days: 14
+
+  docker-image:
+    name: Obraz Docker
+    needs: build-test-quality
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Budowa obrazu
+        run: docker build -t htl-api:${{ github.sha }} .
+
+  # Wdrożenia czekają na serwery QA i PROD. Zadania uruchamiają się dopiero po ustawieniu
+  # zmiennej repozytorium DEPLOY_ENABLED=true oraz sekretów środowisk qa i production.
+  deploy-qa:
+    name: Wdrożenie QA
+    needs: docker-image
+    if: github.ref == 'refs/heads/develop' && vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    environment: qa
+    steps:
+      - run: echo "Wdrożenie obrazu htl-api:${{ github.sha }} na QA"
+
+  deploy-prod:
+    name: Wdrożenie PROD
+    needs: docker-image
+    if: github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    # Środowisko production wymaga zatwierdzenia przez Product Ownera w GitHub.
+    environment: production
+    steps:
+      - run: echo "Wdrożenie obrazu htl-api:${{ github.sha }} na PROD"

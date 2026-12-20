@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Wykluczenia SpotBugs. Każde ma uzasadnienie:
+  EI_EXPOSE_REP / EI_EXPOSE_REP2 dla encji JPA i komponentów Springa: Hibernate i kontener
+  wstrzykują i zwracają referencje do obiektów zarządzanych, kopiowanie zepsułoby śledzenie zmian.
+-->
+<FindBugsFilter>
+    <Match>
+        <Or>
+            <Bug pattern="EI_EXPOSE_REP"/>
+            <Bug pattern="EI_EXPOSE_REP2"/>
+        </Or>
+        <Or>
+            <Class name="~pl\.htl\..*\.(UserAccount|Room|Reservation|ReservationChange)"/>
+            <Class name="~pl\.htl\..*(Service|Controller|Filter|Config|Listener|Sender|Bootstrap)"/>
+        </Or>
+    </Match>
+</FindBugsFilter>
