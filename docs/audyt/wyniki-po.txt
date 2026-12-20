@@ -1,0 +1,8 @@
+Audyt HTL, etap: po, 21.12.2026
+
+Checkstyle: 0 naruszeń
+
+SpotBugs (effort Max, próg Medium): 0 zgłoszeń
+
+JaCoCo, cały kod: linie 633/656 (96.5%), gałęzie 118/142 (83.1%)
+Szczegóły per klasa: jacoco-po.csv

@@ -1,0 +1,17 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:htl;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1;LOCK_TIMEOUT=10000
+    username: sa
+    password: ""
+  mail:
+    host: localhost
+    port: 1025
+
+htl:
+  security:
+    jwt-secret: test-only-secret-0123456789-abcdefghijklmnop
+  mail:
+    poll-interval-ms: 3600000
+  bootstrap-admin:
+    email: admin@htl.example
+    password: Admin-Haslo-2026!
