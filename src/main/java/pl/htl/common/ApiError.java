@@ -10,4 +10,11 @@ import java.util.List;
  * @param fields nazwy pól, które nie przeszły walidacji
  */
 public record ApiError(int status, String message, List<String> fields) {
+
+    /**
+     * Kopiuje listę pól, aby rekord był niezmienny.
+     */
+    public ApiError {
+        fields = List.copyOf(fields);
+    }
 }

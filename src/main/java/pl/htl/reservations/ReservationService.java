@@ -2,11 +2,8 @@ package pl.htl.reservations;
 
 import java.time.Clock;
 import java.util.List;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import pl.htl.accounts.UserAccount;
-import pl.htl.accounts.UserRepository;
 import pl.htl.common.DomainException;
 import pl.htl.offer.Room;
 import pl.htl.offer.RoomRepository;
@@ -23,11 +20,10 @@ public class ReservationService {
 
     private final ReservationRepository reservations;
     private final RoomRepository rooms;
-    private final UserRepository users;
     private final ReservationNumbers numbers;
     private final StayDates stayDates;
     private final CancellationPolicy policy;
-    private final ApplicationEventPublisher events;
+    private final ReservationNotices notices;
     private final Clock clock;
 
     /**
@@ -35,23 +31,20 @@ public class ReservationService {
      *
      * @param reservations repozytorium rezerwacji
      * @param rooms repozytorium pokoi
-     * @param users repozytorium kont
      * @param numbers generator numerów
      * @param stayDates walidacja terminów
      * @param policy regulamin anulowania
-     * @param events publikacja zdarzeń
+     * @param notices zdarzenia dla powiadomień
      * @param clock zegar
      */
-    public ReservationService(ReservationRepository reservations, RoomRepository rooms, UserRepository users,
-            ReservationNumbers numbers, StayDates stayDates, CancellationPolicy policy,
-            ApplicationEventPublisher events, Clock clock) {
+    public ReservationService(ReservationRepository reservations, RoomRepository rooms, ReservationNumbers numbers,
+            StayDates stayDates, CancellationPolicy policy, ReservationNotices notices, Clock clock) {
         this.reservations = reservations;
         this.rooms = rooms;
-        this.users = users;
         this.numbers = numbers;
         this.stayDates = stayDates;
         this.policy = policy;
-        this.events = events;
+        this.notices = notices;
         this.clock = clock;
     }
 
@@ -75,7 +68,7 @@ public class ReservationService {
         Reservation reservation = new Reservation(numbers.next(), room, clientId, request.toStay(range),
                 clock.instant());
         reservations.save(reservation);
-        events.publishEvent(notice(reservation, ReservationNotice.Type.POTWIERDZENIE));
+        notices.publish(reservation, ReservationNotice.Type.POTWIERDZENIE);
         return view(reservation);
     }
 
@@ -117,7 +110,7 @@ public class ReservationService {
                     "Na mniej niż 48 godzin przed przyjazdem anulowanie jest możliwe tylko przez recepcję");
         }
         reservation.cancel();
-        events.publishEvent(notice(reservation, ReservationNotice.Type.ANULOWANIE));
+        notices.publish(reservation, ReservationNotice.Type.ANULOWANIE);
         return view(reservation);
     }
 
@@ -154,13 +147,5 @@ public class ReservationService {
     private Reservation ownReservation(Long clientId, Long id) {
         return reservations.findByIdAndClientId(id, clientId)
                 .orElseThrow(() -> DomainException.notFound("Nie znaleziono rezerwacji"));
-    }
-
-    private ReservationNotice notice(Reservation r, ReservationNotice.Type type) {
-        String email = users.findById(r.getClientId()).map(UserAccount::getEmail)
-                .orElseThrow(() -> DomainException.notFound("Nie znaleziono klienta"));
-        Room room = r.getRoom();
-        return new ReservationNotice(type, email, r.getNumber(), room.getNumber(), room.getCategory(),
-                r.getCheckIn(), r.getCheckOut(), r.getTotalPrice(), policy.deadline(r.getCheckIn()));
     }
 }
