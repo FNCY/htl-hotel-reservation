@@ -19,7 +19,7 @@ Audyt ma dwa etapy. Etap „przed” mierzy kod w stanie z gałęzi `develop` po
 
 | Miara | Przed | Po |
 |---|---|---|
-| Testy (wszystkie zielone) | 62 | 69 |
+| Testy (wszystkie zielone) | 62 | 70 |
 | Naruszenia Checkstyle | 4 | 0 |
 | Zgłoszenia SpotBugs | 11 | 0 |
 | Pokrycie linii, cały kod | 94,9% (608/641) | 96,5% (633/656) |
@@ -42,6 +42,7 @@ Audyt ma dwa etapy. Etap „przed” mierzy kod w stanie z gałęzi `develop` po
 | A7 | Niska | `JwtService` rzuca wyjątek w konstruktorze przy za krótkim kluczu. Klasa nie była `final`. | SpotBugs `CT_CONSTRUCTOR_THROW` | Klasa `final`. Kontrola długości klucza zostaje: aplikacja nie startuje bez poprawnego `JWT_SECRET`. |
 | A8 | Niska | Dwa równoległe zapisy tego samego numeru pokoju lub adresu e-mail kończyły się błędem 500 z naruszenia ograniczenia bazy. | Przegląd `GlobalExceptionHandler` | `DataIntegrityViolationException` daje 409 bez treści błędu bazy. |
 | A9 | Niska | Wskaźnik zdrowia poczty oznaczał całą aplikację jako niedziałającą przy awarii SMTP, choć rezerwacje działają, a wiadomości czekają w kolejce. | Start kontekstu w testach | `management.health.mail.enabled: false`. |
+| A10 | Średnia | Klient wchodzący do API administratora dostawał 401 zamiast 403. Odmowa dostępu przechodzi przez `/error`, gdzie filtr JWT już nie działa, więc żądanie wyglądało na niezalogowane. Frontend wylogowałby wtedy użytkownika zamiast pokazać brak uprawnień. Testy MockMvc tego nie wykrywały. | Ręczne uruchomienie aplikacji i scenariusz przez HTTP. `HttpRoleIsolationTest` na prawdziwym serwerze: bez poprawki 401, z poprawką 403 | Reguła `permitAll` dla `/error` w `SecurityConfig`. |
 | C1 | Fałszywe zgłoszenie | Checkstyle zgłasza publiczny konstruktor klasy startowej `HtlApplication`. Spring musi utworzyć z niej bean. | Checkstyle `HideUtilityClassConstructor` | Wyjątek w `config/checkstyle-suppressions.xml` z uzasadnieniem. |
 
 ## Weryfikacja testu współbieżności TC-05
