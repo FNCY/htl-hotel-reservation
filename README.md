@@ -178,5 +178,3 @@ Pełna lista ryzyk z audytu: [`docs/AUDYT.md`](docs/AUDYT.md).
 | Patryk Stańczuk | Scrum Master, analiza, frontend, testy |
 
 Zadania i harmonogram: Jira, projekt HTL (stanczuq.atlassian.net).
-
-Kod backendu powstał przy wsparciu asystenta AI (Claude); commity z jego udziałem mają stopkę `Co-authored-by`.
